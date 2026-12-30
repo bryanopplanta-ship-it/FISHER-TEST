@@ -1,0 +1,1488 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FISHER CENTUM VP — Simulador SCADA Planta Concentradora</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #D8DCE0;
+      color: #111827;
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      font-size: 12px;
+      user-select: none;
+    }
+    .font-mono-dcs {
+      font-family: "Consolas", "Courier New", monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .centum-topbar {
+      background: linear-gradient(180deg, #274C77 0%, #1B365D 100%);
+      color: #FFFFFF;
+      border-bottom: 2px solid #0F233D;
+    }
+    .centum-alarm-btn {
+      background: #162E4D;
+      border: 1px solid #4A6D96;
+      border-radius: 2px;
+      cursor: pointer;
+    }
+    .centum-alarm-btn:hover { background: #234570; }
+    .centum-tab-bar {
+      background: #B8C4D0;
+      border-bottom: 2px solid #6B7C8D;
+    }
+    .centum-tab {
+      background: #CFD8E3;
+      border: 1px solid #6B7C8D;
+      border-bottom: none;
+      color: #1B365D;
+      font-weight: 600;
+      padding: 4px 10px;
+      margin-right: 2px;
+      cursor: pointer;
+      border-top-left-radius: 3px;
+      border-top-right-radius: 3px;
+      font-size: 11px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .centum-tab.active {
+      background: #E8ECEF;
+      color: #000000;
+      border-top: 2px solid #1B365D;
+      position: relative;
+      top: 1px;
+      padding-bottom: 5px;
+    }
+    .dcs-panel {
+      background: #D8DCE0;
+      border: 1px solid #7C8794;
+      box-shadow: inset 1px 1px 0 #FFFFFF, inset -1px -1px 0 #9AA5B1;
+    }
+    .dcs-inset {
+      background: #FFFFFF;
+      border: 1px solid #6B7785;
+      box-shadow: inset 1px 1px 2px rgba(0,0,0,0.12);
+    }
+    .dcs-btn {
+      background: linear-gradient(180deg, #F0F3F6 0%, #CFD6DE 100%);
+      border: 1px solid #5F6C7B;
+      color: #111827;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 2px;
+      cursor: pointer;
+      font-size: 11px;
+    }
+    .dcs-btn:hover { background: linear-gradient(180deg, #FFFFFF 0%, #DCE2E8 100%); }
+    .dcs-input {
+      background: #FFFFFF;
+      border: 1px solid #5F6C7B;
+      color: #000000;
+      font-family: "Consolas", monospace;
+      font-size: 11px;
+      padding: 2px 4px;
+      width: 100%;
+    }
+    .trend-titlebar {
+      background: linear-gradient(90deg, #1B365D 0%, #3B6998 100%);
+      color: #FFFFFF;
+      padding: 3px 8px;
+      font-weight: 700;
+      font-size: 11px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .faceplate-modal {
+      position: fixed;
+      top: 120px;
+      right: 24px;
+      width: 270px;
+      background: #D8DCE0;
+      border: 2px solid #4A5568;
+      box-shadow: 4px 4px 14px rgba(0,0,0,0.45);
+      z-index: 60;
+    }
+    #dcsToast {
+      position: fixed;
+      bottom: 14px;
+      right: 14px;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .toast-item {
+      background: #1B365D;
+      color: #FFFFFF;
+      border: 1px solid #000;
+      padding: 6px 12px;
+      font-size: 11px;
+      font-weight: 600;
+      box-shadow: 2px 2px 6px rgba(0,0,0,0.35);
+    }
+    .pid-node { cursor: pointer; }
+    .pid-node:hover rect, .pid-node:hover polygon { filter: brightness(0.94); }
+    details > summary { cursor: pointer; list-style: none; }
+    details > summary::-webkit-details-marker { display: none; }
+    body.night-mode {
+      background-color: #111827;
+      color: #E5E7EB;
+    }
+    body.night-mode .dcs-panel {
+      background: #1F2937;
+      border-color: #374151;
+      box-shadow: inset 1px 1px 0 #4B5563, inset -1px -1px 0 #111827;
+    }
+    body.night-mode .dcs-inset {
+      background: #0F172A;
+      color: #E2E8F0;
+      border-color: #334155;
+    }
+    body.night-mode .dcs-btn {
+      background: linear-gradient(180deg, #374151 0%, #1F2937 100%);
+      border-color: #6B7280;
+      color: #F9FAFB;
+    }
+    body.night-mode .dcs-input {
+      background: #0F172A;
+      color: #F8FAFC;
+      border-color: #475569;
+    }
+    body.night-mode #equipDetailView,
+    body.night-mode #svgWrapper {
+      background: #0F172A;
+      color: #E2E8F0;
+      border-color: #334155;
+    }
+    body.night-mode #equipDetailView td {
+      color: #E2E8F0;
+    }
+    #pidTooltip {
+      position: fixed;
+      pointer-events: none;
+      z-index: 90;
+      background: rgba(15, 23, 42, 0.96);
+      color: #F8FAFC;
+      border: 1px solid #38BDF8;
+      padding: 6px 8px;
+      border-radius: 3px;
+      font-family: "Consolas", monospace;
+      font-size: 10px;
+      line-height: 1.35;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+      display: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <div id="dcsToast"></div>
+  <div id="pidTooltip"></div>
+
+  <!-- BARRA SUPERIOR FISHER CENTUM VP -->
+  <header class="centum-topbar px-2 py-1 flex flex-wrap items-center justify-between gap-2">
+    <div class="flex items-center gap-1">
+      <div class="centum-alarm-btn px-2 py-0.5 text-center min-w-[46px]">
+        <div class="text-[9px] text-amber-300 font-bold leading-none">ALM</div>
+        <div id="cntAlm" class="font-mono-dcs text-xs font-bold leading-tight">0</div>
+      </div>
+      <div class="centum-alarm-btn px-2 py-0.5 text-center min-w-[46px]">
+        <div class="text-[9px] text-cyan-300 font-bold leading-none">MSG</div>
+        <div id="cntMsg" class="font-mono-dcs text-xs font-bold leading-tight">1121</div>
+      </div>
+      <button type="button" onclick="toggleRun()" class="centum-alarm-btn px-2 py-0.5 text-center min-w-[48px]">
+        <div class="text-[9px] text-emerald-300 font-bold leading-none">SCAN</div>
+        <div id="scanBadge" class="font-mono-dcs text-[10px] font-bold text-emerald-300 leading-tight">RUN</div>
+      </button>
+      <button type="button" onclick="toggleAlarmSound()" class="centum-alarm-btn px-2 py-0.5 text-center min-w-[48px]" title="Silenciar o activar sirena intermitente (M)">
+        <div class="text-[9px] text-rose-300 font-bold leading-none">SOUND</div>
+        <div id="soundBadge" class="font-mono-dcs text-[10px] font-bold text-emerald-300 leading-tight">ON</div>
+      </button>
+      <button type="button" onclick="toggleNightMode()" class="centum-alarm-btn px-2 py-0.5 text-center min-w-[54px]" title="Alternar tema Día / Sala Nocturna (ISA-101)">
+        <div class="text-[9px] text-sky-300 font-bold leading-none">TEMA</div>
+        <div id="themeBadge" class="font-mono-dcs text-[10px] font-bold text-white leading-tight">DIA</div>
+      </button>
+    </div>
+
+    <div class="flex-1 min-w-[220px] max-w-2xl bg-white text-black border border-slate-700 px-2 py-0.5 font-mono-dcs text-[10.5px] leading-tight">
+      <div id="almLine1" class="truncate cursor-pointer hover:bg-amber-100 px-0.5" title="Clic para abrir pestaña del equipo con alarma activa" onclick="openActiveAlarmTab()">4210HV2093  VALVULA V3              PV =  1   ANS-</div>
+      <div id="almLine2" class="truncate cursor-pointer hover:bg-slate-100 px-0.5" title="Clic para abrir pestaña del equipo" onclick="openEquipTab('3320-FL-001A')">3320-FL-001A FILTRO PRENSA DELKOR    PV = 14.2 bar  AUT</div>
+      <div id="almLine3" class="truncate text-blue-900 cursor-pointer hover:bg-blue-50 px-0.5" title="Clic para abrir pestaña de flotación" onclick="openEquipTab('3210-FC-001')">3210-AT-101  RECUPERACION Cu        PV =  88.4 %     OPT</div>
+    </div>
+
+    <div class="flex items-center justify-end gap-2 pl-3 border-l border-slate-500 ml-auto">
+      <div class="text-right leading-tight hidden sm:block">
+        <div id="dcsClock" class="font-mono-dcs text-[10px] text-slate-100">--/--/---- --:--:--</div>
+        <div class="text-[9px] text-slate-300">ENGUSER (S3)</div>
+      </div>
+      <div class="inline-flex items-center gap-2 px-2 py-0.5">
+        <span class="font-extrabold tracking-widest text-sm text-white">FISHER</span>
+        <svg viewBox="0 0 220 96" class="w-16 h-7 fill-white shrink-0 pointer-events-none" aria-label="Pescador">
+          <path d="M18 76c14-9 42-10 78-9 42 1 82-2 114-10 6-1.5 9 1.5 6 6.5-10 15-38 22-86 22-56 0-88-4-98-10-4-2.5-3-5.5-14-10z" />
+          <path d="M36 69c0-6 5-10 12-10h24c6 0 10 4 10 10z" />
+          <path d="M74 68l38-19c5-2.5 11 0.5 12 6l4 17-18 2-3-12-23 12z" />
+          <path d="M52 67l8-28c2-7 8-12 15-13l14-2c5-0.8 9 3 9 8l1 15-24 14z" />
+          <circle cx="84" cy="24" r="9.5" />
+          <path d="M71 22c0-8 6-13 14-13 7 0 12 3 15 7l13 3c2 0.6 2 3.5-0.5 4.3L88 26z" />
+          <path d="M84 36l24 11 15-4c3-1 6 1.5 5.5 4.5-0.5 3-3.5 4.5-6.5 4l-16-2-23-8z" />
+          <rect x="115" y="48" width="16" height="8" rx="2.5" transform="rotate(-14 123 52)" />
+          <path d="M108 46L198 15l1.5 2.8-89 31.2z" />
+          <line x1="199" y1="16.5" x2="198" y2="66" stroke="#FFFFFF" stroke-width="2.2" />
+          <path d="M188 68c4-3 9-3 13 0 4 3 9 3 13 0" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" />
+        </svg>
+      </div>
+    </div>
+  </header>
+
+  <!-- PESTAÑAS PRINCIPALES (2000, 3000, 4000) + PESTAÑAS DEDICADAS -->
+  <nav id="centumTabBar" class="centum-tab-bar px-2 pt-1 flex flex-wrap items-end justify-between">
+    <div id="tabList" class="flex flex-wrap items-end"></div>
+    <div class="text-[10px] font-mono-dcs text-slate-800 pb-1 pr-1 hidden md:block">
+      F1: 2000 | F2: 3000 | F3: 4000 | A: ACK | R: RESET | M: MUTE
+    </div>
+  </nav>
+
+  <!-- CONTENIDO PRINCIPAL -->
+  <main class="flex-1 p-2 grid grid-cols-1 lg:grid-cols-12 gap-2">
+
+    <!-- PANEL IZQUIERDO: OVERVIEW + NAME INPUT + TPH/CHANCADOR/REACTIVOS -->
+    <aside class="lg:col-span-3 flex flex-col gap-2">
+      <div class="dcs-panel flex flex-col">
+        <div class="bg-[#3B6B2E] text-white px-2 py-1 font-bold text-[11px] flex justify-between items-center">
+          <span>Overview — CENTUM VP</span>
+          <span class="text-[9.5px] font-mono-dcs">USER</span>
+        </div>
+        <div class="p-1.5 flex flex-col gap-1.5">
+          <div class="flex gap-1">
+            <input id="overviewSearch" type="text" class="dcs-input" placeholder="Buscar equipo (ej. 3320-FL, 2100, HP500)..." oninput="renderOverviewTree()" />
+            <button type="button" onclick="callNameInput()" class="dcs-btn whitespace-nowrap">Call</button>
+          </div>
+          <div id="overviewTree" class="dcs-inset p-1.5 max-h-56 overflow-y-auto text-[11px] space-y-1"></div>
+        </div>
+      </div>
+
+      <!-- Control de Tonelaje (0 - 350 t/h), Chancador C120 & Dosificación Automática de Reactivos -->
+      <div class="dcs-panel p-2 flex flex-col gap-2">
+        <div class="bg-[#1B365D] text-white px-2 py-1 font-bold text-[11px] flex justify-between">
+          <span>ALIMENTACIÓN, C120 &amp; REACTIVOS</span>
+          <span class="font-mono-dcs text-cyan-200">MAX 350 t/h</span>
+        </div>
+
+        <div class="space-y-1">
+          <div class="flex justify-between text-[11px] font-bold">
+            <span>Tonelaje Planta (TPH)</span>
+            <span id="lblFeed" class="font-mono-dcs text-blue-900">280 t/h</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <input id="slFeed" type="range" min="0" max="350" step="1" value="280" class="flex-1" oninput="onFeedChange(this.value)" />
+            <input id="inFeed" type="number" min="0" max="350" step="1" value="280" class="dcs-input w-16 text-right" onchange="onFeedChange(this.value)" />
+          </div>
+          <div class="flex justify-between text-[10px] font-mono-dcs text-slate-700 bg-slate-100 border border-slate-300 px-1.5 py-0.5">
+            <span>Pasante Efectivo:</span>
+            <b id="lblEffFeed">280 t/h</b>
+          </div>
+
+          <!-- Parámetros Metso C120 (D100021726) -->
+          <div class="text-[10px] font-bold text-[#1B365D] pt-1 border-t border-slate-300">CHANCADOR METSO C120</div>
+          <div class="flex justify-between text-[10px] font-bold items-center">
+            <span>CSS C120 (mm)</span>
+            <input id="inCss" type="number" min="8" max="90" step="1" value="70" class="dcs-input w-16 text-right" onchange="onCssChange(this.value)" />
+          </div>
+          <div class="flex justify-between text-[10px] font-bold items-center">
+            <span>Tipo Roca C120</span>
+            <select id="inRockType" class="dcs-input w-28" onchange="onRockTypeChange(this.value)">
+              <option value="hard" selected>Dura (&gt;150 MPa)</option>
+              <option value="soft">Blanda (&lt;150 MPa)</option>
+              <option value="recycle">Reciclaje</option>
+            </select>
+          </div>
+          <div class="flex justify-between text-[10px] font-bold items-center">
+            <span>RPM / Nivel Cavidad (%)</span>
+            <div class="flex gap-0.5 w-28">
+              <input id="inC120Rpm" type="number" min="0" max="260" step="1" value="230" title="Velocidad C120 (ref. 230 RPM)" class="dcs-input text-center px-0.5" onchange="onC120ParamChange('rpm', this.value)" />
+              <input id="inC120Fill" type="number" min="0" max="100" step="1" value="68" title="Nivel cavidad C120 (%)" class="dcs-input text-center px-0.5" onchange="onC120ParamChange('fill', this.value)" />
+            </div>
+          </div>
+          <div class="flex justify-between text-[10px] font-bold items-center">
+            <span>Placa Basculante (Toggle)</span>
+            <select id="inC120Toggle" class="dcs-input w-28" onchange="onC120ParamChange('toggle', this.value)">
+              <option value="OK" selected>1 = OK</option>
+              <option value="TRIP">0 = CAÍDA / TRIP</option>
+            </select>
+          </div>
+          <div class="flex justify-between text-[10px] font-bold items-center">
+            <span>Presión Hidr. (bar) / Temp (°C)</span>
+            <div class="flex gap-0.5 w-28">
+              <input id="inC120Hyd" type="number" min="0" max="220" step="1" value="110" title="Presión ajuste hidráulico C120 (bar)" class="dcs-input text-center px-0.5" onchange="onC120ParamChange('hyd', this.value)" />
+              <input id="inC120Temp" type="number" min="15" max="105" step="1" value="54" title="Temp. cojinetes excéntrica (°C)" class="dcs-input text-center px-0.5" onchange="onC120ParamChange('temp', this.value)" />
+            </div>
+          </div>
+
+          <!-- Dosificación Automática de Reactivos (NaSH 15%) -->
+          <div class="text-[10px] font-bold text-[#1B365D] pt-1 border-t border-slate-300 flex justify-between items-center">
+            <span>REACTIVOS AUTO (NaSH 15%)</span>
+            <button type="button" onclick="applyAutoReagents()" class="dcs-btn text-[9.5px] py-0 px-1.5">Sync</button>
+          </div>
+          <div class="dcs-inset p-1.5 font-mono-dcs text-[10px] space-y-0.5">
+            <div class="flex justify-between"><span>NaSH (15% conc.):</span><b id="rxNashLh" class="text-blue-900">0.0 L/h</b></div>
+            <div class="flex justify-between"><span>NaSH (eq. g/t):</span><b id="rxNashGt">0.0 g/t</b></div>
+            <div class="flex justify-between"><span>Colector (Xantato):</span><b id="rxColLh">0.0 L/h</b></div>
+            <div class="flex justify-between"><span>Espumante (MIBC/Froth):</span><b id="rxFrothLh">0.0 L/h</b></div>
+            <div class="flex justify-between"><span>Modificador / Cal:</span><b id="rxLimeKh">0.0 kg/h</b></div>
+          </div>
+
+          <div class="flex justify-between text-[10px] font-bold pt-1 items-center">
+            <span>CSS HP500 Sec. (13–38 mm)</span>
+            <input id="inHpSecCss" type="number" min="10" max="45" step="1" value="22" class="dcs-input w-16 text-right" onchange="onHpCssChange('sec', this.value)" />
+          </div>
+          <div class="flex justify-between text-[10px] font-bold pt-1 items-center">
+            <span>CSS HP500 Terc. (8–22 mm)</span>
+            <input id="inHpTerCss" type="number" min="6" max="30" step="1" value="13" class="dcs-input w-16 text-right" onchange="onHpCssChange('ter', this.value)" />
+          </div>
+          <div class="flex justify-between text-[10px] font-bold pt-1 items-center">
+            <span>Cámara HP500</span>
+            <select id="inHpChamber" class="dcs-input w-28" onchange="onHpChamberChange(this.value)">
+              <option value="medium" selected>Media (Secundaria)</option>
+              <option value="fine">Fina (Terciaria)</option>
+              <option value="coarse">Gruesa (Pre-corte)</option>
+            </select>
+          </div>
+          <div class="flex justify-between text-[10px] font-bold pt-1 items-center">
+            <span>Carga Bolas Molino (Nom. 35%)</span>
+            <input id="inBallCharge" type="number" min="20" max="42" step="0.5" value="35.0" class="dcs-input w-16 text-right" onchange="onBallChargeChange(this.value)" />
+          </div>
+          <div class="flex justify-between text-[10px] font-bold pt-1 items-center">
+            <span>% Sólidos Molino (Nom. 70%)</span>
+            <input id="inMillSolids" type="number" min="50" max="80" step="0.5" value="70.0" class="dcs-input w-16 text-right" onchange="onMillSolidsChange(this.value)" />
+          </div>
+          <div class="flex justify-between text-[10px] font-bold pt-1 items-center">
+            <span>Ciclones en Servicio (1–14)</span>
+            <input id="inCyActive" type="number" min="1" max="14" step="1" value="12" class="dcs-input w-16 text-right" onchange="onCyActiveChange(this.value)" />
+          </div>
+          <div class="flex justify-between text-[10px] font-bold pt-1 items-center">
+            <span>% Sólidos Alim. MHC-375</span>
+            <input id="inCySolids" type="number" min="20" max="65" step="0.5" value="44.0" class="dcs-input w-16 text-right" onchange="onCySolidsChange(this.value)" />
+          </div>
+          <div class="flex justify-between text-[10px] font-bold pt-1 items-center">
+            <span>Presión Alim. MHC-375 (PSI)</span>
+            <input id="inCyPress" type="number" min="5" max="40" step="0.5" value="18.5" class="dcs-input w-16 text-right" onchange="onCyPressChange(this.value)" />
+          </div>
+          <div class="flex justify-between text-[10px] font-bold pt-1 items-center">
+            <span>Vortex / Cono / Apex (mm)</span>
+            <div class="flex gap-0.5 w-28">
+              <input id="inCyVortex" type="number" min="80" max="220" step="1" value="150" title="Vortex Finder (nom. 150 mm)" class="dcs-input text-center px-0.5" onchange="onCyWearChange('vortex', this.value)" />
+              <input id="inCyCone" type="number" min="200" max="420" step="1" value="375" title="Cono MHC-375-LONG (nom. 375 mm)" class="dcs-input text-center px-0.5" onchange="onCyWearChange('cone', this.value)" />
+              <input id="inCyApex" type="number" min="60" max="160" step="1" value="120" title="Apex 120/99 (nom. 120 mm)" class="dcs-input text-center px-0.5" onchange="onCyWearChange('apex', this.value)" />
+            </div>
+          </div>
+          <div class="flex justify-between text-[10px] font-bold pt-1 items-center">
+            <span>Jg Columna (cm/s) / Jw</span>
+            <div class="flex gap-0.5 w-28">
+              <input id="inColJg" type="number" min="0.2" max="2.5" step="0.1" value="1.0" title="Velocidad superficial de gas Jg (0.5–1.5 cm/s)" class="dcs-input text-center px-0.5" onchange="onColParamChange('jg', this.value)" />
+              <input id="inColJw" type="number" min="0" max="0.35" step="0.01" value="0.12" title="Agua de lavado Jw (<=0.15 cm/s)" class="dcs-input text-center px-0.5" onchange="onColParamChange('jw', this.value)" />
+            </div>
+          </div>
+          <div class="flex justify-between text-[10px] font-bold pt-1 items-center">
+            <span>TankCell Aire (%) / SG</span>
+            <div class="flex gap-0.5 w-28">
+              <input id="inFcAir" type="number" min="10" max="100" step="1" value="65" title="Flujo aire TankCell e100/e130 (%)" class="dcs-input text-center px-0.5" onchange="onFcParamChange('air', this.value)" />
+              <input id="inFcSg" type="number" min="1.0" max="1.6" step="0.02" value="1.28" title="Densidad pulpa TankCell (ref <=1.40)" class="dcs-input text-center px-0.5" onchange="onFcParamChange('sg', this.value)" />
+            </div>
+          </div>
+          <div class="flex justify-between text-[10px] font-bold pt-1 items-center">
+            <span>Filtro Prensa P (bar) / %S</span>
+            <div class="flex gap-0.5 w-28">
+              <input id="inFpPress" type="number" min="0" max="20" step="0.2" value="14.2" title="Presión alimentación DELKOR FP 1200 (ref 14–15 bar)" class="dcs-input text-center px-0.5" onchange="onFpParamChange('press', this.value)" />
+              <input id="inFpCake" type="number" min="70" max="95" step="0.5" value="88.0" title="Sólidos queque final % W/W (ref 88%)" class="dcs-input text-center px-0.5" onchange="onFpParamChange('cake', this.value)" />
+            </div>
+          </div>
+          <div class="flex justify-between text-[10px] font-bold pt-1 items-center">
+            <span>Espesador Floc (%) / Lecho (m)</span>
+            <div class="flex gap-0.5 w-28">
+              <input id="inThFloc" type="number" min="0.005" max="0.08" step="0.005" value="0.025" title="Concentración post-dilución floculante (0.02–0.03%)" class="dcs-input text-center px-0.5" onchange="onThParamChange('floc', this.value)" />
+              <input id="inThBed" type="number" min="0.4" max="5.5" step="0.1" value="2.0" title="Nivel/profundidad de lecho Hawk Orca (m)" class="dcs-input text-center px-0.5" onchange="onThParamChange('bed', this.value)" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- PANEL CENTRAL: P&ID / DETALLE / TENDENCIA -->
+    <section class="lg:col-span-9 flex flex-col gap-2">
+      <div id="svgWrapper" class="dcs-inset p-2 overflow-x-auto">
+        <svg id="arqSvgCanvas" viewBox="0 0 960 320" class="w-full h-auto"></svg>
+      </div>
+      <div id="equipDetailView" class="dcs-inset p-2 hidden"></div>
+      <div id="trendPanel" class="dcs-panel hidden flex-col">
+        <div class="trend-titlebar">
+          <span>TENDENCIA EN TIEMPO REAL — CENTUM VP</span>
+          <button type="button" onclick="exportTrendsCsv()" class="dcs-btn text-[10px] py-0.5">CSV</button>
+        </div>
+        <div class="bg-[#001A33] p-2 h-44">
+          <canvas id="trendChart"></canvas>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- FACEPLATE FLOTANTE ARRASTRABLE -->
+  <div id="faceplateModal" class="faceplate-modal hidden">
+    <div id="fpDragHandle" class="trend-titlebar cursor-move select-none" title="Arrastrar Faceplate">
+      <span id="fpTag">TAG</span>
+      <button type="button" onclick="closeFaceplate()" class="px-1 font-bold hover:bg-red-600">✕</button>
+    </div>
+    <div class="p-2 space-y-2">
+      <div id="fpName" class="text-[10.5px] font-bold text-slate-800">EQUIPO</div>
+      <div class="bg-black text-emerald-400 p-2 font-mono-dcs text-xs border border-slate-600 space-y-1">
+        <div class="flex justify-between"><span>PV:</span><b id="fpPv">0.0</b></div>
+        <div class="flex justify-between"><span>Corriente:</span><b id="fpAmp" class="text-cyan-300">0.0 A</b></div>
+        <div class="flex justify-between"><span>Estado:</span><b id="fpStatus" class="text-emerald-300">OK</b></div>
+      </div>
+      <div id="fpLimitsBox" class="dcs-inset p-1.5 text-[10px] font-mono-dcs space-y-0.5"></div>
+      <button type="button" onclick="openEquipFromFaceplate()" class="dcs-btn w-full">Abrir Pestaña Dedicada</button>
+    </div>
+  </div>
+
+  <script>
+    const EQUIPMENT_DB = [
+      {
+        tag: '4210-TH-001', area: 'pov4000', name: 'Espesador Cono Profundo FLSmidth 22.5m',
+        pvLabel: 'Turbidez', unit: 'NTU', basePv: 18.0, baseAmp: 46,
+        manualRef: 'FLSmidth Deep Cone Thickener 22.5m (Proyecto Arqueros 9232517463-01 / 1001035380 1) — Unidad motriz B90P-3 (3 planetarios + HPU), giro horario, pozo E-Volute, sensor Hawk Orca 150 kHz, Floc 0.02–0.03%',
+        limits: [
+          { label: 'Corriente Rastra (B90P-3)', ll: 10, lo: 18, hi: 65, hh: 78, unit: 'A', ref: '4210-EIT-01' },
+          { label: 'Presión Cama (PIT Desagüe)', ll: 15, lo: 25, hi: 85, hh: 98, unit: 'kPa', ref: '4210-PIT-0217' },
+          { label: 'Nivel Lecho Hawk Orca (LIT)', ll: 0.6, lo: 1.0, hi: 4.0, hh: 4.5, unit: 'm', ref: 'Hawk Orca 150kHz' },
+          { label: 'Floculante Post-Dilución', ll: 0.015, lo: 0.020, hi: 0.030, hh: 0.045, unit: '%', ref: 'FLSmidth 1001035380' },
+          { label: 'Turbidez Rebose (Overflow)', ll: 0, lo: 5, hi: 45, hh: 65, unit: 'NTU', ref: '4210-AIT-0234' },
+          { label: 'Torque Hidráulico HPU (Omega)', ll: 5, lo: 15, hi: 75, hh: 90, unit: '%', ref: 'Omega HPU' }
+        ]
+      },
+      {
+        tag: '2100-CR-001', area: 'pov2000', name: 'Chancador Mandíbulas Metso C120',
+        pvLabel: 'Potencia', unit: 'kW', basePv: 185.0, baseAmp: 245,
+        manualRef: 'Metso C120 Jaw Crusher (D100021726) — Apertura 1200×870 mm, 230 RPM, 28.800 kg básico; CSS nom. 70 mm (dura), 60 mm (blanda), 45 mm (reciclaje); TPH ≤ 340 t/h',
+        limits: [
+          { label: 'Corriente Motor C120', ll: 40, lo: 120, hi: 290, hh: 330, unit: 'A', ref: '2100-EIT-01' },
+          { label: 'CSS Ajuste Descarga', ll: 35, lo: 45, hi: 80, hh: 95, unit: 'mm', ref: 'D100021726' },
+          { label: 'Velocidad Eje Excéntrico', ll: 195, lo: 215, hi: 245, hh: 255, unit: 'RPM', ref: 'Sec. 3.2.6.3' },
+          { label: 'Nivel Cavidad Alimentación', ll: 10, lo: 25, hi: 88, hh: 96, unit: '%', ref: 'Sec. 3.2.6.4' },
+          { label: 'Presión Ajuste Hidráulico', ll: 40, lo: 75, hi: 165, hh: 195, unit: 'bar', ref: 'Sec. 5.7.7' },
+          { label: 'Temp. Cojinetes Excéntrica', ll: 20, lo: 35, hi: 75, hh: 85, unit: '°C', ref: '2100-TIT-02' }
+        ]
+      },
+      {
+        tag: '2200-CR-001', area: 'pov2000', name: 'Chancador Cono Sec. Metso HP500',
+        pvLabel: 'Potencia', unit: 'kW', basePv: 330, baseAmp: 430,
+        manualRef: 'Metso HP500 Secundario — Potencia nom. 373 kW (500 HP), Excentricidad 32–44 mm, Velocidad eje 315 RPM, Ajuste hidráulico (Hydroset)',
+        limits: [
+          { label: 'Corriente Motor (500 HP / 4.16 kV)', ll: 80, lo: 180, hi: 480, hh: 530, unit: 'A', ref: 'HP500-SEC' },
+          { label: 'Presión Hidráulica (Hydroset)', ll: 22, lo: 30, hi: 52, hh: 58, unit: 'bar', ref: 'HP500-HYD' },
+          { label: 'CSS Ajuste (Secundario)', ll: 13, lo: 18, hi: 38, hh: 44, unit: 'mm', ref: 'HP500-CSS' },
+          { label: 'Temp. Aceite Retorno', ll: 28, lo: 42, hi: 68, hh: 76, unit: '°C', ref: 'HP500-OIL' },
+          { label: 'Presión Lubricación', ll: 1.8, lo: 2.6, hi: 5.2, hh: 6.0, unit: 'bar', ref: 'HP500-LUB' }
+        ]
+      },
+      {
+        tag: '2300-CR-001', area: 'pov2000', name: 'Chancador Cono Terc. Metso HP500',
+        pvLabel: 'Potencia', unit: 'kW', basePv: 345, baseAmp: 455,
+        manualRef: 'Metso HP500 Terciario — Potencia nom. 373 kW (500 HP), Excentricidad 32–44 mm, Velocidad eje 315 RPM, Ajuste hidráulico (Hydroset)',
+        limits: [
+          { label: 'Corriente Motor (500 HP / 4.16 kV)', ll: 80, lo: 180, hi: 485, hh: 535, unit: 'A', ref: 'HP500-TER' },
+          { label: 'Presión Hidráulica (Hydroset)', ll: 24, lo: 32, hi: 54, hh: 60, unit: 'bar', ref: 'HP500-HYD' },
+          { label: 'CSS Ajuste (Terciario)', ll: 8, lo: 10, hi: 22, hh: 26, unit: 'mm', ref: 'HP500-CSS' },
+          { label: 'Temp. Aceite Retorno', ll: 28, lo: 42, hi: 68, hh: 76, unit: '°C', ref: 'HP500-OIL' },
+          { label: 'Presión Lubricación', ll: 1.8, lo: 2.6, hi: 5.2, hh: 6.0, unit: 'bar', ref: 'HP500-LUB' }
+        ]
+      },
+      {
+        tag: '2400-SR-001', area: 'pov2000', name: 'Harnero Vibratorio Metso MF3073-2 (#1)',
+        pvLabel: 'Vibración', unit: 'mm/s', basePv: 4.8, baseAmp: 64,
+        manualRef: 'Metso MF3073-2 SN#131111 (IOM-239031 / OC-112-2023) — Accionamiento ref. 900 RPM, vibración máx. estructura 10 mm/s RMS',
+        limits: [
+          { label: 'Vibración Estructura (RMS)', ll: 0.5, lo: 1.5, hi: 8.5, hh: 10.0, unit: 'mm/s', ref: 'N11518826' },
+          { label: 'Corriente Motor WEG', ll: 15, lo: 30, hi: 85, hh: 98, unit: 'A', ref: 'AX01-100213766' },
+          { label: 'Velocidad Mecanismo', ll: 820, lo: 860, hi: 930, hh: 960, unit: 'RPM', ref: 'MS-100' }
+        ]
+      },
+      {
+        tag: '2400-SR-002', area: 'pov2000', name: 'Harnero Vibratorio Metso MF3073-2 (#2)',
+        pvLabel: 'Vibración', unit: 'mm/s', basePv: 5.1, baseAmp: 66,
+        manualRef: 'Metso MF3073-2 SN#131112 (IOM-239031 / OC-112-2023) — Accionamiento ref. 900 RPM, vibración máx. estructura 10 mm/s RMS',
+        limits: [
+          { label: 'Vibración Estructura (RMS)', ll: 0.5, lo: 1.5, hi: 8.5, hh: 10.0, unit: 'mm/s', ref: 'N11518826' },
+          { label: 'Corriente Motor WEG', ll: 15, lo: 30, hi: 85, hh: 98, unit: 'A', ref: 'AX01-100213766' },
+          { label: 'Velocidad Mecanismo', ll: 820, lo: 860, hi: 930, hh: 960, unit: 'RPM', ref: 'MS-100' }
+        ]
+      },
+      {
+        tag: '2500-SE-001', area: 'pov2000', name: 'Domo Stockpile Chancado',
+        pvLabel: 'Nivel', unit: 'm', basePv: 11.4, baseAmp: 0,
+        limits: [
+          { label: 'Nivel Domo', ll: 2.0, lo: 4.0, hi: 17.5, hh: 19.0, unit: 'm', ref: '2500-LIT-0609' }
+        ]
+      },
+      {
+        tag: '3110-ML-001', area: 'pov3000', name: 'Molino de Bolas Metso 5.0×9.15m',
+        pvLabel: 'Potencia', unit: 'kW', basePv: 3650, baseAmp: 465,
+        manualRef: 'Metso Ball Mill (OU500918213 / Eq. 90058281 / C.8137) — 4,000 kW, Carga inicial 299.3 mt (35% bolas), Sólidos 70%',
+        limits: [
+          { label: 'Potencia Motor (Nom. 4,000 kW)', ll: 1200, lo: 2400, hi: 4000, hh: 4250, unit: 'kW', ref: 'Tabla 5-6' },
+          { label: 'Corriente Estator', ll: 120, lo: 220, hi: 520, hh: 580, unit: 'A', ref: 'Sec. 3.3' },
+          { label: 'Carga de Bolas (Nom. 35% / Max 37%)', ll: 25, lo: 32, hi: 37, hh: 40, unit: '%', ref: 'Tabla 1 & 6' },
+          { label: 'Sólidos Pulpa Molino (Nom. 70%)', ll: 58, lo: 65, hi: 73, hh: 76, unit: '%', ref: 'Tabla 7' },
+          { label: 'Temp. Cojinetes HSB2 (RTD)', ll: 20, lo: 35, hi: 72, hh: 82, unit: '°C', ref: 'Sec. 4.1.1' },
+          { label: 'ΔT Piñón / Engranaje', ll: 0, lo: 1, hi: 8, hh: 22, unit: '°C', ref: 'Sec. 5A.16' }
+        ]
+      },
+      {
+        tag: '3110-CY-001', area: 'pov3000', name: 'Batería de Hidrociclones',
+        pvLabel: 'Presión', unit: 'PSI', basePv: 18.5, baseAmp: 112,
+        manualRef: 'Metso Outotec MHC-375 (14PL-10DEG, 10°) — 14 puestos, Vortex 150 mm, Cono 375 mm, Apex 120 mm',
+        limits: [
+          { label: 'Presión Manifold (PIT-2739)', ll: 8, lo: 12, hi: 26, hh: 32, unit: 'PSI', ref: '3110-PIT-1233' },
+          { label: 'Corriente Bomba', ll: 30, lo: 55, hi: 145, hh: 165, unit: 'A', ref: '3110PU001M' },
+          { label: '% Sólidos Alimentación', ll: 25, lo: 35, hi: 54, hh: 60, unit: '%', ref: 'MHC-375 Feed' },
+          { label: 'Ciclones en Funcionamiento', ll: 2, lo: 6, hi: 13, hh: 14, unit: 'und', ref: '14PL Cluster' },
+          { label: 'Vortex Finder (Ref. 150 mm)', ll: 100, lo: 125, hi: 175, hh: 200, unit: 'mm', ref: 'MM0446323' },
+          { label: 'Cono Largo (Ref. 375 mm)', ll: 240, lo: 300, hi: 400, hh: 415, unit: 'mm', ref: 'MM0446344' },
+          { label: 'Apex / Spigot (Ref. 120 mm)', ll: 75, lo: 95, hi: 140, hh: 152, unit: 'mm', ref: 'MM0446331' },
+          { label: 'Espesor Liner Desgaste', ll: 1.0, lo: 4.0, hi: 70.0, hh: 85.0, unit: 'mm', ref: 'IOMS MHC-375' }
+        ]
+      },
+      {
+        tag: '3110-HV-001', area: 'pov3000', name: 'Válvulas Guillotina Clúster KGS',
+        pvLabel: 'Aire', unit: 'bar', basePv: 6.5, baseAmp: 0,
+        manualRef: 'Metso KGS / Stafsjö DN150 Neumáticas — Aire de mando ≤10 bar',
+        limits: [
+          { label: 'Presión Aire Mando (Max 10 bar)', ll: 3.5, lo: 5.0, hi: 8.5, hh: 10.0, unit: 'bar', ref: 'IOMS KGS' },
+          { label: 'Ciclones en Servicio (14PL)', ll: 2, lo: 6, hi: 13, hh: 14, unit: 'und', ref: 'MHC-375' }
+        ]
+      },
+      {
+        tag: '3210-FC-001', area: 'pov3000', name: 'Flotación Rougher-Scavenger',
+        pvLabel: 'Nivel', unit: 'm', basePv: 4.4, baseAmp: 88,
+        manualRef: 'TankCell® e100/e130 (OU500912739) — SG ref. ≤1400 kg/m³',
+        limits: [
+          { label: 'Corriente Agitador', ll: 20, lo: 40, hi: 115, hh: 130, unit: 'A', ref: '3210FC001M' },
+          { label: 'Nivel Celda (PLMU)', ll: 2.5, lo: 3.5, hi: 4.9, hh: 5.2, unit: 'm', ref: '3210-LIT-1521' },
+          { label: 'Flujo Aire Celdas (20–85%)', ll: 10, lo: 20, hi: 85, hh: 95, unit: '%', ref: 'TankCell Air' },
+          { label: 'Densidad Pulpa (≤1.40)', ll: 1.02, lo: 1.10, hi: 1.40, hh: 1.50, unit: 't/m³', ref: 'OU500912739' },
+          { label: 'Prof. Espuma Conv.', ll: 0.12, lo: 0.25, hi: 0.65, hh: 0.85, unit: 'm', ref: 'Dart Valve' }
+        ]
+      },
+      {
+        tag: '3210-CC-001', area: 'pov3000', name: 'Flotación Columnar ColumnCell™',
+        pvLabel: 'Jg', unit: 'cm/s', basePv: 1.0, baseAmp: 62,
+        manualRef: 'Metso ColumnCell™ SonicSparger™ Vent (OU500907956) — Jg 0.5–1.5 cm/s, Jw ≤0.15 cm/s',
+        limits: [
+          { label: 'Vel. Gas Jg (Nom. 0.5–1.5)', ll: 0.3, lo: 0.5, hi: 1.5, hh: 2.0, unit: 'cm/s', ref: 'OU500907956' },
+          { label: 'Retención Gas εg', ll: 6, lo: 10, hi: 20, hh: 25, unit: '%', ref: 'ColCell εg' },
+          { label: 'Agua Lavado Jw (≤0.15)', ll: 0.0, lo: 0.03, hi: 0.15, hh: 0.22, unit: 'cm/s', ref: 'Wash Bias' },
+          { label: 'Prof. Espuma', ll: 0.25, lo: 0.5, hi: 1.0, hh: 1.25, unit: 'm', ref: 'PLMU Foam' },
+          { label: 'Válvula Pinch Pata', ll: 5, lo: 10, hi: 50, hh: 75, unit: '%', ref: 'Fail Open' },
+          { label: 'pH Pulpa', ll: 6.5, lo: 8.0, hi: 9.0, hh: 10.2, unit: 'pH', ref: 'OU500907956' },
+          { label: 'Temp. Pulpa', ll: 5, lo: 12, hi: 55, hh: 60, unit: '°C', ref: 'OU500907956' }
+        ]
+      },
+      {
+        tag: '3611-TK-001', area: 'pov3000', name: 'Planta Reactivos NaSH 15%',
+        pvLabel: 'Flujo 15%', unit: 'L/h', basePv: 240.0, baseAmp: 14,
+        manualRef: 'Dosificación automática proporcional al tonelaje pasante — Concentración NaSH fija al 15% (ρ ≈ 1.12 kg/L)',
+        limits: [
+          { label: 'Nivel Estanque', ll: 0.9, lo: 1.3, hi: 3.5, hh: 3.8, unit: 'm', ref: '3611-LIT-3511' },
+          { label: 'Concentración NaSH', ll: 13.5, lo: 14.5, hi: 15.5, hh: 16.5, unit: '%', ref: '3611-AIT-15' },
+          { label: 'Temp. NaSH', ll: 5, lo: 10, hi: 28, hh: 35, unit: '°C', ref: '3611-TIT-3518' }
+        ]
+      },
+      {
+        tag: '3320-FL-001A', area: 'pov3000', name: 'Filtro Prensa DELKOR FP 1200/59/35/15 (A)',
+        pvLabel: 'Presión Alim.', unit: 'bar', basePv: 14.2, baseAmp: 92,
+        manualRef: 'DELKOR FP 1200/59/35/15/R/O SB (CP0022893-1.docx) — 60 placas / 59 cámaras, queque 35 mm (88% W/W)',
+        limits: [
+          { label: 'Presión Alimentación (PT02)', ll: 4.0, lo: 10.0, hi: 15.0, hh: 16.5, unit: 'bar', ref: 'CP0022893 Sec. 2-3' },
+          { label: 'Presión Cilindro Cierre (PT01)', ll: 20, lo: 35, hi: 280, hh: 300, unit: 'bar', ref: 'Sec. 4.3.1 PT-01' },
+          { label: 'Sólidos Queque Final (% W/W)', ll: 78, lo: 84, hi: 91, hh: 94, unit: '%', ref: 'Sec. 2 Sizing' }
+        ]
+      },
+      {
+        tag: '3320-FL-001B', area: 'pov3000', name: 'Filtro Prensa DELKOR FP 1200/59/35/15 (B)',
+        pvLabel: 'Presión Alim.', unit: 'bar', basePv: 14.0, baseAmp: 89,
+        manualRef: 'DELKOR FP 1200/59/35/15/R/O SB Grupo B (CP0022893-1.docx)',
+        limits: [
+          { label: 'Presión Alimentación (PT02)', ll: 4.0, lo: 10.0, hi: 15.0, hh: 16.5, unit: 'bar', ref: 'CP0022893 Sec. 2-3' },
+          { label: 'Presión Cilindro Cierre (PT01)', ll: 20, lo: 35, hi: 280, hh: 300, unit: 'bar', ref: 'Sec. 4.3.1 PT-01' },
+          { label: 'Sólidos Queque Final (% W/W)', ll: 78, lo: 84, hi: 91, hh: 94, unit: '%', ref: 'Sec. 2 Sizing' }
+        ]
+      },
+      {
+        tag: '4310-PU-001', area: 'pov4000', name: 'Bombas Relave a Depósito',
+        pvLabel: 'Flujo', unit: 'm³/h', basePv: 320, baseAmp: 195,
+        limits: [
+          { label: 'Corriente Bomba', ll: 50, lo: 90, hi: 245, hh: 270, unit: 'A', ref: '4310PU001M' },
+          { label: 'Presión Descarga', ll: 10, lo: 15, hi: 42, hh: 48, unit: 'PSI', ref: '4310-PIT-2039' }
+        ]
+      }
+    ];
+
+    const OVERVIEW_GROUPS = [
+      { id: 'pov2000', title: '2000-POV-001 VISTA GENERAL AREA 2000' },
+      { id: 'pov3000', title: '3000-POV-001 VISTA GENERAL AREA 3000' },
+      { id: 'pov4000', title: '4000-POV-001 VISTA GENERAL AREA 4000' }
+    ];
+
+    const C120_MIN_CSS = { hard: 70, soft: 60, recycle: 45 };
+    const HP500_MIN_CSS = {
+      sec: { medium: 13, fine: 10, coarse: 19 },
+      ter: { medium: 9, fine: 8, coarse: 13 }
+    };
+
+    const REAGENT_CONFIG = {
+      nashConcentrationPct: 15.0,
+      nashSolutionDensityKgL: 1.12,
+      nashBaseGt: 120.0,     // g de NaSH activo por tonelada de mineral (base)
+      collectorBaseGt: 28.0,   // g/t colector
+      frotherBaseGt: 18.0,     // g/t espumante
+      limeBaseKgT: 0.45        // kg/t modificador/cal
+    };
+
+    const FILTER_PRESS_CONFIG = {
+      doc_ref: 'CP0022893-1.docx',
+      model: 'DELKOR FP 1200/59/35/15/R/O SB',
+      plates: 60,
+      chambers: 59,
+      cake_thickness_mm: 35,
+      design_feed_pressure_bar: 15,
+      nominal_feed_pressure_bar: 14,
+      filtration_area_m2: 132.75,
+      volume_m3: 2.242,
+      final_solids_pct: 88,
+      cycle_time_ref: '00:21:42',
+      core_blow_nm3_cycle: 2.2,
+      core_blow_bar: 8,
+      cake_blow_nm3_min: 49.78,
+      cake_blow_bar_range: [6, 7],
+      hpu_thresholds_bar: { psl01_sp: 35, psl01_rp: 15, psh01_sp: 280, psh01_rp: 260 },
+      rest_valves: { NC: ['XV10', 'XV14', 'XV15', 'XV16'], NO: ['XV11', 'XV12', 'XV17'] },
+      phases: [
+        'S0-FILTER READY', 'S1-CLOSING BOMB BAY DOORS', 'S2-CLOSING FILTER', 'S3-FILTER CLOSED',
+        'S4-FILTRATION', 'S5-DEPRESSURIZATION', 'S6-CORE BLOW', 'S7-CAKE BLOW',
+        'S8-DRIPPING', 'S9-OPENING BOMB BAY DOORS', 'S10-OPENING FILTER', 'S11-TRANSPORT PLATES',
+        'S12-WASHING CYCLE', 'S13-NOT READY'
+      ]
+    };
+
+    const state = {
+      running: true,
+      feed: 280,
+      css: 70,
+      rockType: 'hard',
+      c120Rpm: 230,
+      c120Fill: 68,
+      c120Toggle: 'OK',
+      c120Hyd: 110,
+      c120Temp: 54,
+      nashConcPct: 15.0,
+      reagents: { nashLh: 0, nashGt: 0, collectorLh: 0, frotherLh: 0, limeKh: 0 },
+      hpSecCss: 22,
+      hpTerCss: 13,
+      hpChamber: 'medium',
+      ballCharge: 35.0,
+      millSolids: 70.0,
+      cyActive: 12,
+      cySolids: 44.0,
+      cyPress: 18.5,
+      cyVortex: 150,
+      cyCone: 375,
+      cyApex: 120,
+      colJg: 1.0,
+      colJw: 0.12,
+      fcAir: 65,
+      fcSg: 1.28,
+      fpPress: 14.2,
+      fpCake: 88.0,
+      fpPhase: 'S4-FILTRATION',
+      fpHpuBar: 274.0,
+      fpWashReps: 0,
+      thFloc: 0.025,
+      thBed: 2.0,
+      activeAlarmTag: null,
+      currentView: 'pov2000',
+      history: { labels: [], rec: [], tph: [], equipSeries: {} },
+      equipStates: {},
+      interlocks: {},
+      openEquipTabs: [],
+      activeFpTag: null,
+      alarmAcked: false,
+      alarmMuted: false,
+      nightMode: false,
+      activeDrill: null,
+      drillStats: { resolved: 0, totalReactionSec: 0 }
+    };
+
+    EQUIPMENT_DB.forEach(e => {
+      state.equipStates[e.tag] = 'RUN';
+      state.interlocks[e.tag] = null;
+      state.history.equipSeries[e.tag] = [];
+    });
+
+    const DOWNSTREAM_INTERLOCKS = {
+      '2300-CR-001': ['2200-CR-001', '2100-CR-001'],
+      '2200-CR-001': ['2100-CR-001'],
+      '3110-ML-001': ['2300-CR-001', '2200-CR-001', '2100-CR-001'],
+      '4310-PU-001': ['4210-TH-001']
+    };
+
+    const trendCanvas = document.getElementById('trendChart');
+    const trendChart = trendCanvas && typeof Chart !== 'undefined'
+      ? new Chart(trendCanvas.getContext('2d'), {
+          type: 'line',
+          data: {
+            labels: [],
+            datasets: [{ label: 'PV Equipo', data: [], borderColor: '#00FF66', borderWidth: 1.8, pointRadius: 0, tension: 0.2 }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: false,
+            plugins: { legend: { labels: { color: '#FFFFFF', font: { family: 'Consolas', size: 10 } } } },
+            scales: {
+              x: { ticks: { color: '#00FF66', font: { size: 9 } }, grid: { color: '#004080' } },
+              y: { ticks: { color: '#00FFFF', font: { size: 9 } }, grid: { color: '#004080' } }
+            }
+          }
+        })
+      : null;
+
+    function clampValidated(val, min, max) {
+      const num = Number(val);
+      if (Number.isNaN(num)) return min;
+      return Math.max(min, Math.min(max, num));
+    }
+
+    function getEquipByTag(tag) {
+      return EQUIPMENT_DB.find(e => e.tag === tag);
+    }
+
+    function getEffectiveFeed() {
+      if (state.equipStates['2100-CR-001'] !== 'RUN' || state.c120Toggle !== 'OK') return 0;
+      const cssFactor = Math.max(0.75, Math.min(1.15, state.css / 70));
+      const baseEff = state.feed * cssFactor;
+      if (state.equipStates['3110-ML-001'] !== 'RUN') return baseEff * 0.25;
+      return baseEff;
+    }
+
+    function computeAutoReagents() {
+      const effTph = getEffectiveFeed();
+      const rockFactor = state.rockType === 'hard' ? 1.08 : state.rockType === 'soft' ? 0.94 : 1.02;
+      const solidsFactor = 1 + (state.millSolids - 70) * 0.008;
+
+      const nashGt = effTph > 0 ? REAGENT_CONFIG.nashBaseGt * rockFactor * Math.max(0.85, solidsFactor) : 0;
+      const totalNashGramsH = effTph * nashGt;
+      const frac15 = state.nashConcPct / 100; // 0.15
+      const nashLh = effTph > 0
+        ? (totalNashGramsH / 1000) / (frac15 * REAGENT_CONFIG.nashSolutionDensityKgL)
+        : 0;
+
+      const collectorLh = effTph > 0 ? (effTph * REAGENT_CONFIG.collectorBaseGt * rockFactor) / 1000 : 0;
+      const frotherLh = effTph > 0 ? (effTph * REAGENT_CONFIG.frotherBaseGt) / 1000 : 0;
+      const limeKh = effTph > 0 ? effTph * REAGENT_CONFIG.limeBaseKgT : 0;
+
+      state.reagents = {
+        nashLh: +nashLh.toFixed(1),
+        nashGt: +nashGt.toFixed(1),
+        collectorLh: +collectorLh.toFixed(2),
+        frotherLh: +frotherLh.toFixed(2),
+        limeKh: +limeKh.toFixed(1)
+      };
+
+      const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+      setTxt('lblEffFeed', `${Math.round(effTph)} t/h`);
+      setTxt('rxNashLh', `${state.reagents.nashLh.toFixed(1)} L/h`);
+      setTxt('rxNashGt', `${state.reagents.nashGt.toFixed(1)} g/t`);
+      setTxt('rxColLh', `${state.reagents.collectorLh.toFixed(2)} L/h`);
+      setTxt('rxFrothLh', `${state.reagents.frotherLh.toFixed(2)} L/h`);
+      setTxt('rxLimeKh', `${state.reagents.limeKh.toFixed(1)} kg/h`);
+    }
+
+    function applyAutoReagents() {
+      computeAutoReagents();
+      showToast(`Reactivos sincronizados: NaSH 15% = ${state.reagents.nashLh.toFixed(1)} L/h a ${Math.round(getEffectiveFeed())} t/h.`);
+      saveStateToStorage();
+    }
+    window.applyAutoReagents = applyAutoReagents;
+
+    function getScaledValue(base, tag = null) {
+      if (tag && state.equipStates[tag] !== 'RUN') return 0;
+      if (tag === '3611-TK-001') return state.reagents.nashLh;
+      const effFeed = getEffectiveFeed();
+      let factor = 0.2 + 0.8 * (effFeed / 280);
+      if (tag === '2100-CR-001') {
+        factor *= (state.c120Rpm / 230) * (0.7 + 0.3 * (state.c120Fill / 68));
+      } else if (tag === '2200-CR-001') {
+        factor *= Math.max(0.75, Math.min(1.22, 1 + (22 - state.hpSecCss) * 0.014));
+      } else if (tag === '2300-CR-001') {
+        factor *= Math.max(0.75, Math.min(1.25, 1 + (13 - state.hpTerCss) * 0.02));
+      } else if (tag === '3110-ML-001') {
+        const chargeFactor = Math.max(0.65, Math.min(1.16, state.ballCharge / 35.0));
+        const solidsFactor = Math.max(0.88, Math.min(1.08, 1 - Math.abs(state.millSolids - 70.0) * 0.008));
+        factor = chargeFactor * solidsFactor * (0.72 + 0.28 * (effFeed / 226));
+      } else if (tag === '3110-CY-001') {
+        const activeRatio = Math.max(0.35, state.cyActive / 12);
+        return Math.max(4, (state.cyPress * (0.65 + 0.35 * (effFeed / 280)) / activeRatio));
+      } else if (tag === '3210-CC-001') {
+        return state.colJg;
+      } else if (tag === '3320-FL-001A' || tag === '3320-FL-001B') {
+        return state.fpPress * (0.8 + 0.2 * (effFeed / 280));
+      }
+      return base * factor;
+    }
+
+    function evalLimitState(val, lim) {
+      const numVal = (typeof val === 'number' && !Number.isNaN(val)) ? val : ((lim.lo + lim.hi) / 2);
+      if (numVal <= lim.ll) return { code: 'LL', cls: 'text-red-700 font-bold' };
+      if (numVal < lim.lo) return { code: 'LO', cls: 'text-amber-700 font-bold' };
+      if (numVal >= lim.hh) return { code: 'HH', cls: 'text-red-700 font-bold' };
+      if (numVal > lim.hi) return { code: 'HI', cls: 'text-amber-700 font-bold' };
+      return { code: 'OK', cls: 'text-green-700 font-bold' };
+    }
+
+    function getParamLiveValue(eq, lim) {
+      if (state.equipStates[eq.tag] !== 'RUN') return 0;
+      const eff = getEffectiveFeed() / 280;
+      if (eq.tag === '2100-CR-001') {
+        if (lim.unit === 'A') return getScaledValue(eq.baseAmp, eq.tag);
+        if (lim.unit === 'mm') return state.css;
+        if (lim.unit === 'RPM') return state.c120Rpm;
+        if (lim.unit === '%') return state.c120Fill;
+        if (lim.unit === 'bar') return state.c120Hyd;
+        if (lim.unit === '°C') return state.c120Temp;
+      }
+      if (eq.tag === '3611-TK-001') {
+        if (lim.ref === '3611-LIT-3511') return Math.max(1.0, Math.min(3.6, 3.1 - (state.reagents.nashLh / 400) * 1.4));
+        if (lim.ref === '3611-AIT-15') return state.nashConcPct;
+        if (lim.ref === '3611-TIT-3518') return 19.5;
+      }
+      if (eq.tag === '3110-ML-001') {
+        if (lim.unit === 'kW') return getScaledValue(eq.basePv, eq.tag);
+        if (lim.unit === 'A') return getScaledValue(eq.baseAmp, eq.tag);
+        if (lim.ref === 'Tabla 1 & 6') return state.ballCharge;
+        if (lim.ref === 'Tabla 7') return state.millSolids;
+        if (lim.ref === 'Sec. 4.1.1') return Math.max(25, 46 + (state.ballCharge - 35) * 1.4 + (eff - 1) * 8);
+        if (lim.ref === 'Sec. 5A.16') return Math.max(1, 5.5 + (state.ballCharge - 35) * 0.4);
+      }
+      if (lim.unit === 'A') return eq.baseAmp ? getScaledValue(eq.baseAmp, eq.tag) : 0;
+      if (eq.tag === '3110-CY-001' && lim.unit === 'mm') {
+        if (lim.ref === 'MM0446323') return state.cyVortex;
+        if (lim.ref === 'MM0446344') return state.cyCone;
+        if (lim.ref === 'MM0446331') return state.cyApex;
+        return Math.max(0.8, 52 - Math.max(0, (eff - 1) * 18));
+      }
+      if (eq.tag === '3110-CY-001' && lim.unit === '%') return state.cySolids;
+      if (eq.tag === '3110-CY-001' && lim.unit === 'und') return state.cyActive;
+      if (eq.tag === '3210-FC-001') {
+        if (lim.unit === '%') return state.fcAir;
+        if (lim.unit === 't/m³') return state.fcSg;
+        if (lim.ref === 'Dart Valve') return Math.max(0.15, Math.min(0.8, 0.46 - (state.fcAir - 65) * 0.004));
+      }
+      if (eq.tag === '3320-FL-001A' || eq.tag === '3320-FL-001B') {
+        const offset = eq.tag === '3320-FL-001B' ? -0.2 : 0;
+        if (lim.unit === 'bar' && lim.ref.includes('PT02')) return Math.max(0, state.fpPress + offset);
+        if (lim.unit === 'bar' && lim.ref.includes('PT-01')) return state.fpHpuBar;
+        if (lim.unit === '%') return Math.max(70, Math.min(96, state.fpCake + offset));
+      }
+      if (eq.tag === '4210-TH-001') {
+        if (lim.ref === 'Hawk Orca 150kHz') return state.thBed;
+        if (lim.ref === 'FLSmidth 1001035380') return state.thFloc;
+        if (lim.ref === 'Omega HPU') return Math.min(98, Math.max(10, 38 + (state.thBed - 2.0) * 14 + (eff - 1) * 18));
+        if (lim.unit === 'NTU') return Math.max(2, 16 + Math.abs(state.thFloc - 0.025) * 900);
+      }
+      return null;
+    }
+
+    function applyCascadeInterlocks(sourceTag, sourceState) {
+      (DOWNSTREAM_INTERLOCKS[sourceTag] || []).forEach(upTag => {
+        if (state.equipStates[upTag] === 'RUN') {
+          state.equipStates[upTag] = sourceState === 'TRIP' ? 'TRIP' : 'STOP';
+          state.interlocks[upTag] = `Enclavado por ${sourceTag} (${sourceState})`;
+          showToast(`INTERLOCK: ${upTag} detenido por ${sourceTag} en ${sourceState}.`);
+        }
+      });
+    }
+
+    function setEquipState(tag, nextState) {
+      const eq = getEquipByTag(tag);
+      if (!eq) return;
+      const normalized = String(nextState || '').toUpperCase();
+      if (normalized === 'RESET') {
+        state.equipStates[tag] = 'STOP';
+        state.interlocks[tag] = null;
+        if (tag === '2100-CR-001') state.c120Toggle = 'OK';
+        state.alarmAcked = true;
+        showToast(`${tag} rearmado (RESET -> STOP).`);
+      } else if (normalized === 'RUN' || normalized === 'STOP' || normalized === 'TRIP') {
+        state.equipStates[tag] = normalized;
+        if (normalized === 'RUN') {
+          state.interlocks[tag] = null;
+          if (tag === '2100-CR-001') {
+            state.c120Toggle = 'OK';
+            const sel = document.getElementById('inC120Toggle');
+            if (sel) sel.value = 'OK';
+            if (state.feed > 340) {
+              state.feed = 280;
+              document.getElementById('slFeed').value = state.feed;
+              document.getElementById('inFeed').value = state.feed;
+            }
+          }
+        } else {
+          state.alarmAcked = false;
+          applyCascadeInterlocks(tag, normalized);
+        }
+        showToast(`${tag} -> ${normalized}.`);
+      }
+      recompute();
+      if (state.selectedEquipTag) renderEquipDetailView();
+      else renderDiagram(state.currentView);
+      if (state.activeFpTag) openFaceplate(state.activeFpTag);
+      saveStateToStorage();
+    }
+    window.setEquipState = setEquipState;
+
+    function collectOutOfLimitAlarms() {
+      const alarms = [];
+      EQUIPMENT_DB.forEach(eq => {
+        const st = state.equipStates[eq.tag] || 'RUN';
+        if (st === 'TRIP') {
+          alarms.push({ tag: eq.tag, label: eq.name, val: '0.0', unit: eq.unit, code: 'TRIP' });
+        }
+        (eq.limits || []).forEach(lim => {
+          const liveVal = getParamLiveValue(eq, lim);
+          if (liveVal === null || Number.isNaN(liveVal)) return;
+          const res = evalLimitState(liveVal, lim);
+          if (res.code !== 'OK') {
+            alarms.push({ tag: eq.tag, label: lim.label, val: liveVal.toFixed(1), unit: lim.unit, code: res.code });
+          }
+        });
+      });
+      return alarms;
+    }
+
+    function recompute() {
+      if (state.c120Toggle !== 'OK' && state.equipStates['2100-CR-001'] === 'RUN') {
+        state.equipStates['2100-CR-001'] = 'TRIP';
+        state.interlocks['2100-CR-001'] = 'Placa basculante C120 caída (Toggle=0)';
+        applyCascadeInterlocks('2100-CR-001', 'TRIP');
+      }
+      if (state.feed > 340 && state.equipStates['2100-CR-001'] === 'RUN') {
+        state.equipStates['2100-CR-001'] = 'TRIP';
+        state.interlocks['2100-CR-001'] = 'Sobrecarga TPH (>340 t/h)';
+      }
+
+      computeAutoReagents();
+
+      const limitAlarms = collectOutOfLimitAlarms();
+      const almCountEl = document.getElementById('cntAlm');
+      if (almCountEl) almCountEl.textContent = String(limitAlarms.length);
+
+      if (limitAlarms.length > 0) {
+        const top1 = limitAlarms[0];
+        state.activeAlarmTag = top1.tag;
+        document.getElementById('almLine1').textContent =
+          `${top1.tag}  ${top1.label.slice(0, 18).padEnd(18)} PV = ${top1.val.padStart(5)} ${top1.unit.padEnd(4)} ${top1.code}`;
+      } else {
+        state.activeAlarmTag = null;
+        document.getElementById('almLine1').textContent =
+          `3611-TK-001  NaSH 15% AUTO=${state.reagents.nashLh.toFixed(1)}L/h  C120 CSS=${state.css}mm  OK`;
+      }
+      const line2 = document.getElementById('almLine2');
+      if (line2) {
+        line2.textContent = `3320-FL-001A FILTRO PRENSA DELKOR    PV = ${state.fpPress.toFixed(1)} bar  ${state.fpPhase}`;
+      }
+    }
+
+    function onFeedChange(val) {
+      state.feed = Math.round(clampValidated(val, 0, 350));
+      state.alarmAcked = false;
+      document.getElementById('slFeed').value = state.feed;
+      document.getElementById('inFeed').value = state.feed;
+      document.getElementById('lblFeed').textContent = `${state.feed} t/h`;
+      recompute();
+      if (state.selectedEquipTag) renderEquipDetailView();
+      else renderDiagram(state.currentView);
+      saveStateToStorage();
+    }
+
+    function onCssChange(val) {
+      state.css = clampValidated(val, 8, 90);
+      document.getElementById('inCss').value = state.css;
+      recompute();
+      if (state.selectedEquipTag) renderEquipDetailView();
+      else renderDiagram(state.currentView);
+      saveStateToStorage();
+    }
+
+    function onRockTypeChange(val) {
+      state.rockType = val;
+      const minCss = C120_MIN_CSS[val] || 70;
+      state.css = minCss;
+      document.getElementById('inCss').value = state.css;
+      recompute();
+      if (state.selectedEquipTag) renderEquipDetailView();
+      else renderDiagram(state.currentView);
+      saveStateToStorage();
+    }
+
+    function onC120ParamChange(param, val) {
+      if (param === 'rpm') {
+        state.c120Rpm = Math.round(clampValidated(val, 0, 260));
+        document.getElementById('inC120Rpm').value = state.c120Rpm;
+      } else if (param === 'fill') {
+        state.c120Fill = Math.round(clampValidated(val, 0, 100));
+        document.getElementById('inC120Fill').value = state.c120Fill;
+      } else if (param === 'toggle') {
+        state.c120Toggle = val === 'TRIP' ? 'TRIP' : 'OK';
+      } else if (param === 'hyd') {
+        state.c120Hyd = Math.round(clampValidated(val, 0, 220));
+        document.getElementById('inC120Hyd').value = state.c120Hyd;
+      } else if (param === 'temp') {
+        state.c120Temp = Math.round(clampValidated(val, 15, 105));
+        document.getElementById('inC120Temp').value = state.c120Temp;
+      }
+      recompute();
+      if (state.selectedEquipTag) renderEquipDetailView();
+      else renderDiagram(state.currentView);
+      saveStateToStorage();
+    }
+
+    function onHpCssChange(stage, val) {
+      if (stage === 'sec') { state.hpSecCss = clampValidated(val, 10, 45); document.getElementById('inHpSecCss').value = state.hpSecCss; }
+      else { state.hpTerCss = clampValidated(val, 6, 30); document.getElementById('inHpTerCss').value = state.hpTerCss; }
+      recompute();
+      if (state.selectedEquipTag) renderEquipDetailView(); else renderDiagram(state.currentView);
+      saveStateToStorage();
+    }
+    function onHpChamberChange(val) { state.hpChamber = val; recompute(); saveStateToStorage(); }
+    function onBallChargeChange(val) { state.ballCharge = clampValidated(val, 20, 42); document.getElementById('inBallCharge').value = state.ballCharge.toFixed(1); recompute(); saveStateToStorage(); }
+    function onMillSolidsChange(val) { state.millSolids = clampValidated(val, 50, 80); document.getElementById('inMillSolids').value = state.millSolids.toFixed(1); recompute(); saveStateToStorage(); }
+    function onCyActiveChange(val) { state.cyActive = Math.round(clampValidated(val, 1, 14)); document.getElementById('inCyActive').value = state.cyActive; recompute(); saveStateToStorage(); }
+    function onCySolidsChange(val) { state.cySolids = clampValidated(val, 20, 65); document.getElementById('inCySolids').value = state.cySolids.toFixed(1); recompute(); saveStateToStorage(); }
+    function onCyPressChange(val) { state.cyPress = clampValidated(val, 5, 40); document.getElementById('inCyPress').value = state.cyPress.toFixed(1); recompute(); saveStateToStorage(); }
+    function onCyWearChange(part, val) {
+      const n = Number(val) || 0;
+      if (part === 'vortex') state.cyVortex = Math.round(clampValidated(n, 80, 220));
+      else if (part === 'cone') state.cyCone = Math.round(clampValidated(n, 200, 420));
+      else state.cyApex = Math.round(clampValidated(n, 60, 160));
+      recompute(); saveStateToStorage();
+    }
+    function onColParamChange(param, val) {
+      if (param === 'jg') state.colJg = +clampValidated(val, 0.2, 2.5).toFixed(2);
+      else state.colJw = +clampValidated(val, 0, 0.35).toFixed(2);
+      recompute(); saveStateToStorage();
+    }
+    function onFcParamChange(param, val) {
+      if (param === 'air') state.fcAir = Math.round(clampValidated(val, 10, 100));
+      else state.fcSg = +clampValidated(val, 1.0, 1.6).toFixed(2);
+      recompute(); saveStateToStorage();
+    }
+    function onFpParamChange(param, val) {
+      if (param === 'press') state.fpPress = +clampValidated(val, 0, 20).toFixed(1);
+      else state.fpCake = +clampValidated(val, 70, 95).toFixed(1);
+      recompute(); saveStateToStorage();
+    }
+    function onThParamChange(param, val) {
+      if (param === 'floc') state.thFloc = +clampValidated(val, 0.005, 0.08).toFixed(3);
+      else state.thBed = +clampValidated(val, 0.4, 5.5).toFixed(1);
+      recompute(); saveStateToStorage();
+    }
+
+    function openEquipTab(tag) {
+      const eq = getEquipByTag(tag);
+      if (!eq) return;
+      if (!state.openEquipTabs.includes(tag)) state.openEquipTabs.push(tag);
+      state.selectedEquipTag = tag;
+      state.currentView = eq.area;
+      renderTabs();
+      document.getElementById('svgWrapper').classList.add('hidden');
+      document.getElementById('equipDetailView').classList.remove('hidden');
+      const trendPanel = document.getElementById('trendPanel');
+      trendPanel.classList.remove('hidden');
+      trendPanel.classList.add('flex');
+      renderEquipDetailView();
+      syncEquipTrendChart();
+      saveStateToStorage();
+    }
+    window.openEquipTab = openEquipTab;
+
+    function closeEquipTab(tag) {
+      state.openEquipTabs = state.openEquipTabs.filter(t => t !== tag);
+      if (state.selectedEquipTag === tag) {
+        if (state.openEquipTabs.length > 0) openEquipTab(state.openEquipTabs[state.openEquipTabs.length - 1]);
+        else switchArqView(state.currentView || 'pov2000');
+      } else renderTabs();
+      saveStateToStorage();
+    }
+    window.closeEquipTab = closeEquipTab;
+
+    function openActiveAlarmTab() {
+      const alarms = collectOutOfLimitAlarms();
+      openEquipTab((alarms[0] && alarms[0].tag) || state.activeAlarmTag || '2100-CR-001');
+    }
+    window.openActiveAlarmTab = openActiveAlarmTab;
+
+    function renderEquipmentSymbol(tag, cx, cy) {
+      if (tag === '2100-CR-001') {
+        return `
+          <g transform="translate(${cx},${cy})">
+            <polygon points="-24,-18 24,-18 14,18 -14,18" fill="#A0A8B0" stroke="#1E293B" stroke-width="1.5"/>
+            <line x1="-18" y1="-12" x2="-8" y2="14" stroke="#1E293B" stroke-width="2.5"/>
+            <line x1="18" y1="-12" x2="8" y2="14" stroke="#1E293B" stroke-width="2.5"/>
+            <circle cx="0" cy="-2" r="5" fill="#CFD6DE" stroke="#1E293B" stroke-width="1.2"/>
+            <text x="0" y="29" font-size="7" font-family="Consolas" fill="#0F172A" text-anchor="middle">CSS ${state.css}mm | ${state.c120Rpm}RPM</text>
+          </g>`;
+      }
+      if (tag === '2200-CR-001' || tag === '2300-CR-001') {
+        return `
+          <g transform="translate(${cx},${cy})">
+            <polygon points="-24,-14 24,-14 16,0 -16,0" fill="#A0A8B0" stroke="#1E293B" stroke-width="1.5"/>
+            <rect x="-18" y="0" width="36" height="16" fill="#9AA5B1" stroke="#1E293B" stroke-width="1.5"/>
+            <polygon points="-10,-10 10,-10 0,-2" fill="#CFD6DE" stroke="#1E293B" stroke-width="1"/>
+          </g>`;
+      }
+      if (tag === '2400-SR-001' || tag === '2400-SR-002') {
+        return `
+          <g transform="translate(${cx},${cy})">
+            <polygon points="-28,-8 28,-16 28,2 -28,10" fill="#9AA5B1" stroke="#1E293B" stroke-width="1.5"/>
+            <line x1="-26" y1="-1" x2="26" y2="-9" stroke="#1E293B" stroke-width="1.2" stroke-dasharray="3,2"/>
+            <circle cx="0" cy="-6" r="4" fill="#CFD6DE" stroke="#1E293B" stroke-width="1.2"/>
+            <line x1="-20" y1="10" x2="-20" y2="16" stroke="#475569" stroke-width="2"/>
+            <line x1="20" y1="3" x2="20" y2="16" stroke="#475569" stroke-width="2"/>
+            <text x="0" y="18" font-size="6.8" font-family="Consolas" fill="#0F172A" text-anchor="middle">MF3073-2</text>
+          </g>`;
+      }
+      if (tag === '2500-SE-001') {
+        return `
+          <g transform="translate(${cx},${cy})">
+            <path d="M -30,14 A 30,26 0 0 1 30,14 Z" fill="#9AA5B1" stroke="#1E293B" stroke-width="1.5"/>
+            <line x1="0" y1="-12" x2="0" y2="14" stroke="#475569" stroke-width="1"/>
+            <line x1="-14" y1="-6" x2="-14" y2="14" stroke="#475569" stroke-width="1"/>
+            <line x1="14" y1="-6" x2="14" y2="14" stroke="#475569" stroke-width="1"/>
+            <rect x="-32" y="14" width="64" height="4" fill="#64748B" stroke="#1E293B" stroke-width="1"/>
+          </g>`;
+      }
+      if (tag === '3110-ML-001') {
+        return `
+          <g transform="translate(${cx},${cy})">
+            <rect x="-28" y="-12" width="56" height="24" rx="2" fill="#9AA5B1" stroke="#1E293B" stroke-width="1.5"/>
+            <polygon points="-36,-6 -28,-12 -28,12 -36,6" fill="#A0A8B0" stroke="#1E293B" stroke-width="1.2"/>
+            <polygon points="36,-6 28,-12 28,12 36,6" fill="#A0A8B0" stroke="#1E293B" stroke-width="1.2"/>
+            <circle cx="-6" cy="4" r="3" fill="#475569"/><circle cx="2" cy="4" r="3" fill="#475569"/><circle cx="-2" cy="-2" r="3" fill="#475569"/>
+          </g>`;
+      }
+      if (tag === '3110-CY-001') {
+        return `
+          <g transform="translate(${cx},${cy})">
+            <rect x="-26" y="-16" width="52" height="6" fill="#64748B" stroke="#1E293B" stroke-width="1.2"/>
+            <polygon points="-20,-10 -8,-10 -12,14 -16,14" fill="#A0A8B0" stroke="#1E293B" stroke-width="1.2"/>
+            <polygon points="-6,-10 6,-10 2,14 -2,14" fill="#A0A8B0" stroke="#1E293B" stroke-width="1.2"/>
+            <polygon points="8,-10 20,-10 16,14 12,14" fill="#A0A8B0" stroke="#1E293B" stroke-width="1.2"/>
+            <text x="0" y="23" font-size="7.5" font-family="Consolas" fill="#1E293B" text-anchor="middle">MHC-375 14PL</text>
+            <text x="0" y="32" font-size="7" font-family="Consolas" fill="#0F172A" text-anchor="middle">${state.cyActive}/14 | ${state.cySolids.toFixed(0)}%S</text>
+          </g>`;
+      }
+      if (tag === '3110-HV-001') {
+        return `
+          <g transform="translate(${cx},${cy})">
+            <rect x="-18" y="-10" width="36" height="20" fill="#9AA5B1" stroke="#1E293B" stroke-width="1.4"/>
+            <rect x="-6" y="-18" width="12" height="8" fill="#475569" stroke="#1E293B" stroke-width="1.1"/>
+            <line x1="-18" y1="0" x2="18" y2="0" stroke="#0F172A" stroke-width="2"/>
+          </g>`;
+      }
+      if (tag === '3210-FC-001') {
+        return `
+          <g transform="translate(${cx},${cy})">
+            <rect x="-30" y="-8" width="60" height="22" fill="#9AA5B1" stroke="#1E293B" stroke-width="1.5"/>
+            <line x1="-10" y1="-8" x2="-10" y2="14" stroke="#1E293B" stroke-width="1.2"/>
+            <line x1="10" y1="-8" x2="10" y2="14" stroke="#1E293B" stroke-width="1.2"/>
+            <line x1="-20" y1="-16" x2="-20" y2="8" stroke="#1E293B" stroke-width="1.5"/>
+            <line x1="0" y1="-16" x2="0" y2="8" stroke="#1E293B" stroke-width="1.5"/>
+            <line x1="20" y1="-16" x2="20" y2="8" stroke="#1E293B" stroke-width="1.5"/>
+            <text x="0" y="23" font-size="6.8" font-family="Consolas" fill="#0F172A" text-anchor="middle">Air ${state.fcAir}% | SG ${state.fcSg.toFixed(2)}</text>
+          </g>`;
+      }
+      if (tag === '3210-CC-001') {
+        return `
+          <g transform="translate(${cx},${cy})">
+            <rect x="-14" y="-18" width="28" height="34" rx="2" fill="#9AA5B1" stroke="#1E293B" stroke-width="1.5"/>
+            <polygon points="-14,16 14,16 0,26" fill="#64748B" stroke="#1E293B" stroke-width="1.2"/>
+            <line x1="-18" y1="-14" x2="18" y2="-14" stroke="#0284C7" stroke-width="2"/>
+            <text x="0" y="-4" font-size="6.5" font-family="Consolas" fill="#0F172A" text-anchor="middle">Jg ${state.colJg.toFixed(1)}</text>
+            <text x="0" y="6" font-size="6" font-family="Consolas" fill="#1E293B" text-anchor="middle">Jw ${state.colJw.toFixed(2)}</text>
+          </g>`;
+      }
+      if (tag === '3320-FL-001A' || tag === '3320-FL-001B') {
+        return `
+          <g transform="translate(${cx},${cy})">
+            <rect x="-34" y="-12" width="54" height="22" fill="#9AA5B1" stroke="#1E293B" stroke-width="1.5"/>
+            <line x1="-24" y1="-12" x2="-24" y2="10" stroke="#334155" stroke-width="1.2"/>
+            <line x1="-14" y1="-12" x2="-14" y2="10" stroke="#334155" stroke-width="1.2"/>
+            <line x1="-4" y1="-12" x2="-4" y2="10" stroke="#334155" stroke-width="1.2"/>
+            <line x1="6" y1="-12" x2="6" y2="10" stroke="#334155" stroke-width="1.2"/>
+            <rect x="20" y="-8" width="16" height="14" fill="#64748B" stroke="#1E293B" stroke-width="1.2"/>
+            <text x="0" y="21" font-size="6.5" font-family="Consolas" fill="#0F172A" text-anchor="middle">FP1200 | ${state.fpCake.toFixed(1)}%S</text>
+          </g>`;
+      }
+      if (tag === '3611-TK-001') {
+        return `
+          <g transform="translate(${cx},${cy})">
+            <polygon points="-22,-10 0,-18 22,-10" fill="#A0A8B0" stroke="#1E293B" stroke-width="1.3"/>
+            <rect x="-22" y="-10" width="44" height="26" fill="#9AA5B1" stroke="#1E293B" stroke-width="1.5"/>
+            <rect x="-18" y="0" width="36" height="14" fill="#60A5FA" opacity="0.65"/>
+            <text x="0" y="26" font-size="7" font-family="Consolas" fill="#0F172A" text-anchor="middle">NaSH ${state.nashConcPct}% | ${state.reagents.nashLh.toFixed(1)}L/h</text>
+          </g>`;
+      }
+      if (tag === '4210-TH-001') {
+        return `
+          <g transform="translate(${cx},${cy})">
+            <polygon points="-34,-6 34,-6 12,10 -12,10" fill="#9AA5B1" stroke="#1E293B" stroke-width="1.5"/>
+            <rect x="-6" y="10" width="12" height="8" fill="#64748B" stroke="#1E293B" stroke-width="1.2"/>
+            <line x1="0" y1="-16" x2="0" y2="10" stroke="#1E293B" stroke-width="1.5"/>
+            <line x1="-22" y1="-2" x2="0" y2="6" stroke="#1E293B" stroke-width="1.2"/>
+            <line x1="22" y1="-2" x2="0" y2="6" stroke="#1E293B" stroke-width="1.2"/>
+            <text x="0" y="24" font-size="6.6" font-family="Consolas" fill="#0F172A" text-anchor="middle">FLSmidth 22.5m | B90P-3</text>
+            <text x="0" y="32" font-size="6.3" font-family="Consolas" fill="#1E293B" text-anchor="middle">Floc ${state.thFloc.toFixed(3)}% | Lecho ${state.thBed.toFixed(1)}m</text>
+          </g>`;
+      }
+      return `
+        <g transform="translate(${cx},${cy})">
+          <circle cx="-2" cy="2" r="14" fill="#A0A8B0" stroke="#1E293B" stroke-width="1.5"/>
+          <rect x="-2" y="-12" width="18" height="8" fill="#A0A8B0" stroke="#1E293B" stroke-width="1.3"/>
+          <polygon points="-8,2 4,-5 4,9" fill="#1E293B"/>
+        </g>`;
+    }
+
+    function renderDiagram(viewId) {
+      const svg = document.getElementById('arqSvgCanvas');
+      const items = EQUIPMENT_DB.filter(e => e.area === viewId);
+      const rowsNeeded = Math.max(2, Math.ceil(items.length / 4));
+      const viewH = Math.max(320, 62 + rowsNeeded * 126);
+      svg.setAttribute('viewBox', `0 0 960 ${viewH}`);
+      const nodes = items.map((e, i) => {
+        const x = 35 + (i % 4) * 230;
+        const y = 62 + Math.floor(i / 4) * 126;
+        const st = state.equipStates[e.tag] || 'RUN';
+        const pv = getScaledValue(e.basePv, e.tag).toFixed(1);
+        const amp = e.baseAmp ? getScaledValue(e.baseAmp, e.tag).toFixed(1) + ' A' : 'N/A';
+        const border = st === 'TRIP' ? '#DC2626' : st === 'STOP' ? '#64748B' : '#008000';
+        const symbol = renderEquipmentSymbol(e.tag, x + 97, y + 58);
+        return `
+          <g class="pid-node" onclick="openFaceplate('${e.tag}')">
+            <rect x="${x}" y="${y}" width="195" height="114" rx="3" fill="#CFD6DE" stroke="${border}" stroke-width="2.5" />
+            <rect x="${x}" y="${y}" width="195" height="20" fill="#1B365D" />
+            <text x="${x + 97}" y="${y + 14}" font-size="10.5" font-family="Consolas" font-weight="bold" fill="#FFFFFF" text-anchor="middle">${e.tag} [${st}]</text>
+            <text x="${x + 97}" y="${y + 33}" font-size="10" font-weight="bold" fill="#111827" text-anchor="middle">${e.name}</text>
+            ${symbol}
+            <rect x="${x + 10}" y="${y + 82}" width="175" height="26" fill="#FFFFFF" stroke="#4A5568" />
+            <text x="${x + 97}" y="${y + 93}" font-size="10" font-family="Consolas" font-weight="bold" fill="#000" text-anchor="middle">${e.pvLabel}: ${pv} ${e.unit}</text>
+            <text x="${x + 97}" y="${y + 104}" font-size="9" font-family="Consolas" fill="#1B365D" text-anchor="middle">Corriente: ${amp}</text>
+          </g>`;
+      }).join('');
+      svg.innerHTML = `<rect width="960" height="${viewH}" fill="#E4E7EA" /><text x="480" y="34" font-size="15" font-weight="bold" fill="#111827" text-anchor="middle">${OVERVIEW_GROUPS.find(g => g.id === viewId)?.title || ''}</text>${nodes}`;
+    }
+
+    function renderEquipDetailView() {
+      const eq = getEquipByTag(state.selectedEquipTag);
+      if (!eq) return;
+      const st = state.equipStates[eq.tag] || 'RUN';
+      const ilk = state.interlocks[eq.tag];
+      const pv = getScaledValue(eq.basePv, eq.tag).toFixed(1);
+      const amp = eq.baseAmp ? getScaledValue(eq.baseAmp, eq.tag).toFixed(1) : '0.0';
+      const rows = eq.limits.map(lim => {
+        const liveVal = getParamLiveValue(eq, lim) ?? ((lim.lo + lim.hi) / 2);
+        const evalRes = evalLimitState(liveVal, lim);
+        return `<tr class="border-b border-slate-200"><td class="p-2 font-bold">${lim.label}</td><td class="p-2 text-center font-mono-dcs font-bold text-blue-900">${liveVal.toFixed(1)} ${lim.unit}</td><td class="p-2 text-center font-mono-dcs ${evalRes.cls}">${evalRes.code}</td><td class="p-2 text-center font-mono-dcs text-red-700">${lim.ll}</td><td class="p-2 text-center font-mono-dcs text-amber-700">${lim.lo}</td><td class="p-2 text-center font-mono-dcs text-amber-700">${lim.hi}</td><td class="p-2 text-center font-mono-dcs text-red-700">${lim.hh}</td><td class="p-2 text-center font-mono-dcs text-slate-600">${lim.ref}</td></tr>`;
+      }).join('');
+      document.getElementById('equipDetailView').innerHTML = `
+        <div class="flex flex-wrap justify-between items-center gap-2 pb-2 mb-2 border-b border-slate-300">
+          <div>
+            <div class="text-sm font-bold text-[#1B365D]">${eq.tag} — ${eq.name} [${st}]</div>
+            <div class="text-[11px] font-mono-dcs">Consigna: ${state.feed} t/h | Pasante: ${Math.round(getEffectiveFeed())} t/h | ${eq.pvLabel}: ${pv} ${eq.unit} | I: ${amp} A</div>
+            ${eq.manualRef ? `<div class="text-[10.5px] font-mono-dcs text-slate-700">${eq.manualRef}</div>` : ''}
+            ${ilk ? `<div class="text-[11px] font-mono-dcs font-bold text-red-700">ENCLAVAMIENTO: ${ilk}</div>` : ''}
+          </div>
+          <div class="flex gap-1">
+            <button type="button" onclick="setEquipState('${eq.tag}','RUN')" class="dcs-btn">RUN</button>
+            <button type="button" onclick="setEquipState('${eq.tag}','STOP')" class="dcs-btn">STOP</button>
+            <button type="button" onclick="setEquipState('${eq.tag}','TRIP')" class="dcs-btn">TRIP</button>
+            <button type="button" onclick="setEquipState('${eq.tag}','RESET')" class="dcs-btn">RESET</button>
+            <button type="button" onclick="switchArqView('${eq.area}')" class="dcs-btn">← Volver</button>
+          </div>
+        </div>
+        <table class="w-full text-[11px] border-collapse">
+          <thead class="bg-[#1B365D] text-white"><tr><th class="p-2 text-left">Parámetro</th><th class="p-2">PV</th><th class="p-2">Estado</th><th class="p-2">LL</th><th class="p-2">LO</th><th class="p-2">HI</th><th class="p-2">HH</th><th class="p-2">Ref.</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>`;
+    }
+
+    function openFaceplate(tag) {
+      const eq = getEquipByTag(tag);
+      if (!eq) return;
+      state.activeFpTag = tag;
+      const st = state.equipStates[tag] || 'RUN';
+      document.getElementById('fpTag').textContent = `${eq.tag} [${st}]`;
+      document.getElementById('fpName').textContent = eq.name;
+      document.getElementById('fpPv').textContent = `${getScaledValue(eq.basePv, tag).toFixed(1)} ${eq.unit}`;
+      document.getElementById('fpAmp').textContent = eq.baseAmp ? `${getScaledValue(eq.baseAmp, tag).toFixed(1)} A` : 'N/A';
+      document.getElementById('fpStatus').textContent = st;
+      document.getElementById('fpLimitsBox').innerHTML = eq.limits.map(l => {
+        const v = (getParamLiveValue(eq, l) ?? ((l.lo + l.hi) / 2)).toFixed(1);
+        return `<div class="flex justify-between"><span>${l.label}:</span><span><b>${v}</b> ${l.unit}</span></div>`;
+      }).join('');
+      document.getElementById('faceplateModal').classList.remove('hidden');
+    }
+
+    function closeFaceplate() { document.getElementById('faceplateModal').classList.add('hidden'); }
+    window.closeFaceplate = closeFaceplate;
+    function openEquipFromFaceplate() { if (state.activeFpTag) { closeFaceplate(); openEquipTab(state.activeFpTag); } }
+    function toggleRun() { state.running = !state.running; document.getElementById('scanBadge').textContent = state.running ? 'RUN' : 'STOP'; }
+    function toggleAlarmSound() { state.alarmMuted = !state.alarmMuted; document.getElementById('soundBadge').textContent = state.alarmMuted ? 'OFF' : 'ON'; }
+    function toggleNightMode() { state.nightMode = !state.nightMode; document.body.classList.toggle('night-mode', state.nightMode); document.getElementById('themeBadge').textContent = state.nightMode ? 'NOCHE' : 'DIA'; saveStateToStorage(); }
+    function ackAlarms() { state.alarmAcked = true; showToast('Alarmas reconocidas (ACK).'); }
+    function callNameInput() { const q = (document.getElementById('overviewSearch')?.value || '').trim().toUpperCase(); const eq = EQUIPMENT_DB.find(e => e.tag.toUpperCase().includes(q)); if (eq) openEquipTab(eq.tag); }
+    function showToast(msg) { const c = document.getElementById('dcsToast'); if (!c) return; const d = document.createElement('div'); d.className = 'toast-item'; d.textContent = msg; c.appendChild(d); setTimeout(() => d.remove(), 3200); }
+
+    function exportTrendsCsv() {
+      const tag = state.selectedEquipTag;
+      if (!tag) return;
+      const series = state.history.equipSeries[tag] || [];
+      const rows = [`Hora,${tag}_PV`];
+      state.history.labels.forEach((lbl, i) => rows.push(`${lbl},${series[i] ?? ''}`));
+      const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = `tendencia_${tag}.csv`; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    }
+
+    function saveStateToStorage() {
+      try {
+        localStorage.setItem('yokogawa_scada_state', JSON.stringify({
+          feed: state.feed, css: state.css, rockType: state.rockType,
+          c120Rpm: state.c120Rpm, c120Fill: state.c120Fill, c120Toggle: state.c120Toggle, c120Hyd: state.c120Hyd, c120Temp: state.c120Temp,
+          nashConcPct: state.nashConcPct,
+          hpSecCss: state.hpSecCss, hpTerCss: state.hpTerCss, hpChamber: state.hpChamber,
+          ballCharge: state.ballCharge, millSolids: state.millSolids,
+          cyActive: state.cyActive, cySolids: state.cySolids, cyPress: state.cyPress,
+          cyVortex: state.cyVortex, cyCone: state.cyCone, cyApex: state.cyApex,
+          colJg: state.colJg, colJw: state.colJw, fcAir: state.fcAir, fcSg: state.fcSg,
+          fpPress: state.fpPress, fpCake: state.fpCake, fpPhase: state.fpPhase, fpHpuBar: state.fpHpuBar,
+          thFloc: state.thFloc, thBed: state.thBed, openEquipTabs: state.openEquipTabs, nightMode: state.nightMode
+        }));
+      } catch (e) {}
+    }
+
+    function loadStateFromStorage() {
+      try {
+        const raw = localStorage.getItem('yokogawa_scada_state');
+        if (!raw) return;
+        const s = JSON.parse(raw);
+        if (typeof s.feed === 'number') { state.feed = s.feed; document.getElementById('slFeed').value = s.feed; document.getElementById('inFeed').value = s.feed; document.getElementById('lblFeed').textContent = `${s.feed} t/h`; }
+        if (typeof s.css === 'number') { state.css = s.css; document.getElementById('inCss').value = s.css; }
+        if (typeof s.rockType === 'string') { state.rockType = s.rockType; document.getElementById('inRockType').value = s.rockType; }
+        if (typeof s.c120Rpm === 'number') { state.c120Rpm = s.c120Rpm; document.getElementById('inC120Rpm').value = s.c120Rpm; }
+        if (typeof s.c120Fill === 'number') { state.c120Fill = s.c120Fill; document.getElementById('inC120Fill').value = s.c120Fill; }
+        if (typeof s.c120Toggle === 'string') { state.c120Toggle = s.c120Toggle; document.getElementById('inC120Toggle').value = s.c120Toggle; }
+        if (typeof s.c120Hyd === 'number') { state.c120Hyd = s.c120Hyd; document.getElementById('inC120Hyd').value = s.c120Hyd; }
+        if (typeof s.c120Temp === 'number') { state.c120Temp = s.c120Temp; document.getElementById('inC120Temp').value = s.c120Temp; }
+        state.nashConcPct = 15.0;
+        if (Array.isArray(s.openEquipTabs)) state.openEquipTabs = s.openEquipTabs.filter(t => getEquipByTag(t));
+        if (typeof s.nightMode === 'boolean') { state.nightMode = s.nightMode; document.body.classList.toggle('night-mode', s.nightMode); }
+      } catch (e) {}
+    }
+
+    function renderOverviewTree() {
+      const treeEl = document.getElementById('overviewTree');
+      if (!treeEl) return;
+      const filter = (document.getElementById('overviewSearch')?.value || '').trim().toLowerCase();
+      treeEl.innerHTML = OVERVIEW_GROUPS.map(grp => {
+        const items = EQUIPMENT_DB.filter(eq => eq.area === grp.id && (!filter || eq.tag.toLowerCase().includes(filter) || eq.name.toLowerCase().includes(filter)));
+        return `<details open><summary class="font-bold text-[#1B365D] cursor-pointer" onclick="switchArqView('${grp.id}')">${grp.title}</summary><div class="pl-3 mt-0.5 space-y-0.5">${items.map(eq => `<div class="cursor-pointer hover:bg-slate-200 px-1 rounded font-mono-dcs text-[10.5px]" onclick="openEquipTab('${eq.tag}')">${eq.tag} — ${eq.name}</div>`).join('')}</div></details>`;
+      }).join('');
+    }
+
+    function renderTabs() {
+      const tabList = document.getElementById('tabList');
+      if (!tabList) return;
+      const baseTabs = OVERVIEW_GROUPS.map(g => ({ id: g.id, label: g.id.replace('pov', 'Área '), isEquip: false }));
+      const equipTabs = (state.openEquipTabs || []).map(tag => ({ id: tag, label: tag, isEquip: true }));
+      tabList.innerHTML = [...baseTabs, ...equipTabs].map(t => {
+        const isActive = t.isEquip ? state.selectedEquipTag === t.id : (!state.selectedEquipTag && state.currentView === t.id);
+        return t.isEquip
+          ? `<button type="button" class="centum-tab ${isActive ? 'active' : ''}" onclick="openEquipTab('${t.id}')"><span>${t.label}</span><span class="text-slate-600 hover:text-red-700 font-bold" onclick="event.stopPropagation(); closeEquipTab('${t.id}')">×</span></button>`
+          : `<button type="button" class="centum-tab ${isActive ? 'active' : ''}" onclick="switchArqView('${t.id}')">${t.label}</button>`;
+      }).join('');
+    }
+
+    function switchArqView(viewId) {
+      state.selectedEquipTag = null;
+      state.currentView = OVERVIEW_GROUPS.some(g => g.id === viewId) ? viewId : 'pov2000';
+      renderTabs();
+      document.getElementById('svgWrapper').classList.remove('hidden');
+      document.getElementById('equipDetailView').classList.add('hidden');
+      const trendPanel = document.getElementById('trendPanel');
+      trendPanel.classList.add('hidden');
+      trendPanel.classList.remove('flex');
+      renderDiagram(state.currentView);
+      saveStateToStorage();
+    }
+
+    function syncEquipTrendChart() {
+      const tag = state.selectedEquipTag;
+      if (!tag || !trendChart) return;
+      const eq = getEquipByTag(tag);
+      trendChart.data.labels = state.history.labels;
+      trendChart.data.datasets[0].label = eq ? `${eq.tag} — ${eq.pvLabel} (${eq.unit})` : tag;
+      trendChart.data.datasets[0].data = state.history.equipSeries[tag] || [];
+      trendChart.update();
+    }
+
+    function tick() {
+      if (!state.running) return;
+      const clockEl = document.getElementById('dcsClock');
+      if (clockEl) clockEl.textContent = new Date().toLocaleString('es-CL', { hour12: false });
+      const lbl = new Date().toLocaleTimeString('es-CL', { hour12: false, minute: '2-digit', second: '2-digit' });
+      state.history.labels.push(lbl);
+      EQUIPMENT_DB.forEach(eq => {
+        const pv = +getScaledValue(eq.basePv, eq.tag).toFixed(2);
+        state.history.equipSeries[eq.tag].push(pv);
+        if (state.history.equipSeries[eq.tag].length > 24) state.history.equipSeries[eq.tag].shift();
+      });
+      if (state.history.labels.length > 24) state.history.labels.shift();
+      if (state.selectedEquipTag) syncEquipTrendChart();
+    }
+
+    window.addEventListener('keydown', (e) => {
+      const tagName = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+      if (tagName === 'INPUT' || tagName === 'SELECT' || tagName === 'TEXTAREA') return;
+      if (e.key === 'F1') { e.preventDefault(); switchArqView('pov2000'); }
+      else if (e.key === 'F2') { e.preventDefault(); switchArqView('pov3000'); }
+      else if (e.key === 'F3') { e.preventDefault(); switchArqView('pov4000'); }
+      else if (e.key === 'a' || e.key === 'A') ackAlarms();
+      else if (e.key === 'm' || e.key === 'M') toggleAlarmSound();
+    });
+
+    loadStateFromStorage();
+    recompute();
+    renderOverviewTree();
+    switchArqView('pov2000');
+    tick();
+    setInterval(tick, 2000);
+  </script>
+</body>
+</html>
